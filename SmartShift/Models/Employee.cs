@@ -20,8 +20,8 @@
 
         public Position? Position { get; set; }
 
-        public ICollection<Shift> Shifts { get; set; }
-            = new List<Shift>();
+        public ICollection<ShiftDto> Shifts { get; set; }
+            = new List<ShiftDto>();
 
         public ICollection<Availability> Availabilities { get; set; }
             = new List<Availability>();
