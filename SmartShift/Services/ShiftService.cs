@@ -14,8 +14,23 @@ namespace SmartShift.Services
             _db = db;
         }
 
-        public async Task CreateShift(ShiftDtos shift)
+        public async Task<bool> CreateShift(ShiftDtos shift)
         {
+            var employeeExists = await _db.Employees.AnyAsync(e => e.Id == shift.EmployeeId);
+            if (employeeExists != true)
+            {
+                return false; 
+            }
+            var isUnavailable = await _db.Availabilities
+            .AnyAsync(a =>
+                a.EmployeeId == shift.EmployeeId &&
+                a.Date == DateOnly.FromDateTime(shift.StartTime));
+
+            if (isUnavailable)
+                return false;
+
+
+
             var newShift = new Shift
             {
                 EmployeeId = shift.EmployeeId,
@@ -26,6 +41,7 @@ namespace SmartShift.Services
             };
             _db.Shifts.Add(newShift);
             await _db.SaveChangesAsync();
+            return true;
         }
 
         public async Task<bool> DeleteShift(int id)
@@ -42,7 +58,7 @@ namespace SmartShift.Services
 
         public async Task<List<Shift>> GetAllShifts()
         {
-            return await _db.Shifts.ToListAsync();
+            return await _db.Shifts.Where(s => s.StartTime >= DateTime.UtcNow).OrderBy(s => s.StartTime).ToListAsync();
         }
         
 

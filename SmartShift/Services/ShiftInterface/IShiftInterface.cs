@@ -8,7 +8,7 @@ namespace SmartShift.Services.ShiftInterface
     {
         public Task<List<Shift>> GetAllShifts();
         public Task<Shift> GetShiftById(int id);
-        public Task CreateShift(ShiftDtos shift);
+        public Task<bool> CreateShift(ShiftDtos shift);
         public Task<bool> UpdateShift(int id, ShiftDtos shift);
         public Task<bool> DeleteShift(int id);
 
