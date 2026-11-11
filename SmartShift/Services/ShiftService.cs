@@ -19,6 +19,9 @@ namespace SmartShift.Services
         public async Task<bool> CreateShift(ShiftDtos shift)
         {
             var isEmployeeAvailable = await IsEmployeeAvailable(shift);
+            var isShiftValid = isShiftDurationValid(shift);
+            if (!isShiftValid)
+                return false;
 
             if (!isEmployeeAvailable)
                 return false;
@@ -77,6 +80,10 @@ namespace SmartShift.Services
                 return false;
 
             var isEmployeeAvailable = await IsEmployeeAvailable(shift, id);
+            var isShiftValid = isShiftDurationValid(shift);
+
+            if (!isShiftValid)
+                return false;
 
             if (!isEmployeeAvailable)
                 return false;
@@ -96,7 +103,7 @@ namespace SmartShift.Services
             ShiftDtos shift,
             int? excludeShiftId = null)
         {
-            // Check whether employee exists and is active
+
             var employeeExistsAndActive = await _db.Employees
                 .AnyAsync(e =>
                     e.Id == shift.EmployeeId &&
@@ -105,7 +112,7 @@ namespace SmartShift.Services
             if (!employeeExistsAndActive)
                 return false;
 
-            // Check employee availability
+
             var startDate = DateOnly.FromDateTime(shift.StartTime);
             var endDate = DateOnly.FromDateTime(shift.EndTime);
 
@@ -118,7 +125,7 @@ namespace SmartShift.Services
             if (isUnavailable)
                 return false;
 
-            // Check overlapping shifts
+
             var hasOverlappingShift = await _db.Shifts
                 .AnyAsync(s =>
                     s.EmployeeId == shift.EmployeeId &&
@@ -129,6 +136,18 @@ namespace SmartShift.Services
             if (hasOverlappingShift)
                 return false;
 
+            return true;
+        }
+
+        private bool isShiftDurationValid(ShiftDtos shift)
+        {
+            var duration = shift.EndTime - shift.StartTime;
+
+            if (duration.TotalHours < 4 || duration.TotalHours > 12)
+            {
+                return false;
+
+            }
             return true;
         }
     }
