@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using SmartShift.Services.ShiftDto;
 using SmartShift.Services.ShiftInterface;
+using SmartShift.Services.ShiftResult;
 
 namespace SmartShift.Controllers
 {
@@ -49,47 +50,81 @@ namespace SmartShift.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateShift([FromBody] ShiftDtos shift)
         {
-            try
-            {
-                await shiftInterface.CreateShift(shift);
-                return Ok();
 
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Internal server error: {ex.Message}");
+            var response = await shiftInterface.CreateShift(shift);
 
+            if (response.Status == ShiftOperationStatus.NotFound)
+            {
+                return NotFound(response.Message);
             }
+            if (response.Status == ShiftOperationStatus.Validation)
+            {
+                return BadRequest(response.Message);
+            }
+
+            if (response.Status == ShiftOperationStatus.Conflict)
+            {
+                return Conflict(response.Message);
+            }
+
+            if (response.Status == ShiftOperationStatus.None)
+            {
+                return CreatedAtAction(nameof(GetShiftById), new { id = response.Id }, new { message = response.Message, Id = response.Id });
+            }
+
+            return StatusCode(500, "Unexpected shift operation result");
+
+
         }
 
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateShift(int id, [FromBody] ShiftDtos shift)
         {
             var response = await shiftInterface.UpdateShift(id, shift);
-            if (response != null)
-            {
-                return NoContent();
 
-            }
-            else
-            {
-                return NotFound();
 
+            if (response.Status == ShiftOperationStatus.None)
+            {
+               return NoContent();
             }
+
+            if (response.Status == ShiftOperationStatus.NotFound)
+            {
+                return NotFound(response.Message);
+            }
+
+            if (response.Status == ShiftOperationStatus.Validation)
+            {
+                return BadRequest(response.Message);
+            }
+
+            if (response.Status == ShiftOperationStatus.Conflict)
+            {
+                return Conflict(response.Message);
+            }
+            return StatusCode(500, "Unexpected shift operation result");
+
+
+
+
         }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteShift(int id)
         {
             var response = await shiftInterface.DeleteShift(id);
-            if (response)
+
+            if (response.Status == ShiftOperationStatus.None)
             {
                 return NoContent();
             }
-            else
+            if (response.Status == ShiftOperationStatus.NotFound)
             {
-                return NotFound();
+                return NotFound(response.Message);
             }
+            return StatusCode(500, "Unexpected shift operation result");
+
+
         }
     }
 }

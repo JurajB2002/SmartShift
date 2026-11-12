@@ -4,6 +4,7 @@ using SmartShift.Services.ShiftDto;
 using SmartShift.Services.ShiftInterface;
 using SmartShift.Models;
 using Microsoft.EntityFrameworkCore;
+using SmartShift.Services.ShiftResult;
 
 namespace SmartShift.Services
 {
@@ -16,15 +17,23 @@ namespace SmartShift.Services
             _db = db;
         }
 
-        public async Task<bool> CreateShift(ShiftDtos shift)
+        public async Task<ShiftOperationResult> CreateShift(ShiftDtos shift)
         {
-            var isEmployeeAvailable = await IsEmployeeAvailable(shift);
-            var isShiftValid = isShiftDurationValid(shift);
-            if (!isShiftValid)
-                return false;
 
-            if (!isEmployeeAvailable)
-                return false;
+
+            var isShiftValid = IsShiftDurationValid(shift);
+
+
+            if (isShiftValid.Status != ShiftOperationStatus.None)
+                return isShiftValid;
+
+            var isEmployeeAvailable = await IsEmployeeAvailable(shift);
+
+
+            if (isEmployeeAvailable.Status != ShiftOperationStatus.None)
+                return isEmployeeAvailable;
+
+
 
             var newShift = new Shift
             {
@@ -38,21 +47,21 @@ namespace SmartShift.Services
             _db.Shifts.Add(newShift);
             await _db.SaveChangesAsync();
 
-            return true;
+            return new ShiftOperationResult { Message = "Successfully created a shift.", Id = newShift.Id, Status= ShiftOperationStatus.None };
         }
 
-        public async Task<bool> DeleteShift(int id)
+        public async Task<ShiftOperationResult> DeleteShift(int id)
         {
             var shiftToDelete = await _db.Shifts
                 .FirstOrDefaultAsync(s => s.Id == id);
 
             if (shiftToDelete == null)
-                return false;
-
+                return new ShiftOperationResult { Message = "There is no shift to delete", Status = ShiftOperationStatus.NotFound };
+            
             _db.Shifts.Remove(shiftToDelete);
             await _db.SaveChangesAsync();
 
-            return true;
+            return new ShiftOperationResult {Message = "Successfully deleted the shift.", Status = ShiftOperationStatus.None };
         }
 
         public async Task<List<Shift>> GetAllShifts()
@@ -71,22 +80,28 @@ namespace SmartShift.Services
                 .FirstOrDefaultAsync(s => s.Id == id);
         }
 
-        public async Task<bool> UpdateShift(int id, ShiftDtos shift)
+        public async Task<ShiftOperationResult> UpdateShift(int id, ShiftDtos shift)
         {
             var shiftToUpdate = await _db.Shifts
                 .FirstOrDefaultAsync(s => s.Id == id);
 
             if (shiftToUpdate == null)
-                return false;
+                return new ShiftOperationResult {Message = "There is no shift to update", Status = ShiftOperationStatus.NotFound };
+
+
+            var isShiftValid = IsShiftDurationValid(shift);
+
+
+            if (isShiftValid.Status != ShiftOperationStatus.None)
+                return isShiftValid;
 
             var isEmployeeAvailable = await IsEmployeeAvailable(shift, id);
-            var isShiftValid = isShiftDurationValid(shift);
 
-            if (!isShiftValid)
-                return false;
+            if (isEmployeeAvailable.Status != ShiftOperationStatus.None)
+                return isEmployeeAvailable;
 
-            if (!isEmployeeAvailable)
-                return false;
+
+
 
             shiftToUpdate.EmployeeId = shift.EmployeeId;
             shiftToUpdate.StartTime = shift.StartTime;
@@ -96,21 +111,41 @@ namespace SmartShift.Services
 
             await _db.SaveChangesAsync();
 
-            return true;
+            return new ShiftOperationResult { Message = "Shift successfully updated" , Status = ShiftOperationStatus.None };
         }
 
-        private async Task<bool> IsEmployeeAvailable(
+
+        // Helper methods
+
+        private async Task<ShiftOperationResult> IsEmployeeAvailable(
             ShiftDtos shift,
             int? excludeShiftId = null)
         {
 
-            var employeeExistsAndActive = await _db.Employees
+            var employeeExists = await _db.Employees
+                .AnyAsync(e =>
+                    e.Id == shift.EmployeeId
+                    );
+
+            if (!employeeExists)
+                return new ShiftOperationResult 
+                { 
+                     Message = "Employee does not exist.",
+                     Status = ShiftOperationStatus.NotFound
+
+                };
+
+            var employeeIsActive = await _db.Employees
                 .AnyAsync(e =>
                     e.Id == shift.EmployeeId &&
                     e.IsActive);
 
-            if (!employeeExistsAndActive)
-                return false;
+            if (!employeeIsActive)
+                return new ShiftOperationResult 
+                { 
+                    Message = "Employee is not active.",
+                    Status = ShiftOperationStatus.Conflict
+                };
 
 
             var startDate = DateOnly.FromDateTime(shift.StartTime);
@@ -123,7 +158,7 @@ namespace SmartShift.Services
                     a.Date <= endDate);
 
             if (isUnavailable)
-                return false;
+                return new ShiftOperationResult { Message = "Employee is unavailable at that time", Status = ShiftOperationStatus.Conflict };
 
 
             var hasOverlappingShift = await _db.Shifts
@@ -134,21 +169,45 @@ namespace SmartShift.Services
                     s.EndTime > shift.StartTime);
 
             if (hasOverlappingShift)
-                return false;
+                return new ShiftOperationResult { Message = "Employee has overlapping shifts", Status = ShiftOperationStatus.Conflict };
 
-            return true;
+            return new ShiftOperationResult { Message = "", Status = ShiftOperationStatus.None };
         }
 
-        private bool isShiftDurationValid(ShiftDtos shift)
+        private ShiftOperationResult IsShiftDurationValid(ShiftDtos shift)
         {
             var duration = shift.EndTime - shift.StartTime;
 
+
+            if (shift.EndTime <= shift.StartTime)
+            {
+                return new ShiftOperationResult
+                {
+              
+                    Message = "Shift end time must be after start time.",
+                    Status = ShiftOperationStatus.Validation
+                };
+            }
+
             if (duration.TotalHours < 4 || duration.TotalHours > 12)
             {
-                return false;
+                return new ShiftOperationResult
+                {
+                  
+                    Message = "Shift duration must be between 4 and 12 hours.",
+                    Status = ShiftOperationStatus.Validation
+
+
+                };
 
             }
-            return true;
+
+
+            return new ShiftOperationResult
+                {
+                    Message = "Shift duration is valid.",
+                    Status = ShiftOperationStatus.None
+            };
         }
     }
 }
