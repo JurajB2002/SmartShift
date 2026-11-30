@@ -82,6 +82,7 @@ namespace SmartShift.Services
 
         public async Task<ShiftOperationResult> UpdateShift(int id, ShiftDtos shift)
         {
+            
             var shiftToUpdate = await _db.Shifts
                 .FirstOrDefaultAsync(s => s.Id == id);
 
@@ -115,7 +116,7 @@ namespace SmartShift.Services
         }
 
 
-        // Helper methods
+        // Helper metode
 
         private async Task<ShiftOperationResult> IsEmployeeAvailable(
             ShiftDtos shift,

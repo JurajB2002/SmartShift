@@ -64,5 +64,12 @@ namespace SmartShift.Services
             }
             return false;
         }
+
+        //helper methods
+
+        private async Task<bool> IsEmployeeValid(int id)
+        {
+
+        }
     }
 }

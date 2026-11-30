@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using SmartShift.Data;
+using SmartShift.Middleware;
 using SmartShift.Services;
+using SmartShift.Services.AvailabilityServiceInterface;
 using SmartShift.Services.EmployeeServiceInterface;
 using SmartShift.Services.PositionServiceInterface;
-using SmartShift.Services.AvailabilityServiceInterface;
 using SmartShift.Services.ShiftInterface;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -17,6 +18,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+app.UseMiddleware<GlobalExceptionMiddleware>();
 app.MapControllers();
 app.UseSwagger();
 app.UseSwaggerUI();

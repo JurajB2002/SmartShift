@@ -17,34 +17,18 @@ namespace SmartShift.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAllShifts()
         {
-            try
-            {
                 var shifts = await shiftInterface.GetAllShifts();
                 return Ok(shifts);
-
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Internal server error: {ex.Message}");
-
-            }
         }
         [HttpGet("{id}")]
         public async Task<IActionResult> GetShiftById(int id)
         {
-            try
-            {
                 var shift = await shiftInterface.GetShiftById(id);
                 if (shift == null)
                 {
                     return NotFound();
                 }
                 return Ok(shift);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Internal server error: {ex.Message}");
-            }
         }
 
         [HttpPost]
@@ -73,7 +57,6 @@ namespace SmartShift.Controllers
             }
 
             return StatusCode(500, "Unexpected shift operation result");
-
 
         }
 
@@ -104,9 +87,6 @@ namespace SmartShift.Controllers
             }
             return StatusCode(500, "Unexpected shift operation result");
 
-
-
-
         }
 
         [HttpDelete("{id}")]
@@ -123,7 +103,6 @@ namespace SmartShift.Controllers
                 return NotFound(response.Message);
             }
             return StatusCode(500, "Unexpected shift operation result");
-
 
         }
     }

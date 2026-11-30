@@ -1,4 +1,5 @@
 ﻿using SmartShift.Models;
+using SmartShift.Services.HelperMethodsResult;
 using SmartShift.Services.PositionDto;
 
 namespace SmartShift.Services.PositionServiceInterface;
@@ -7,9 +8,9 @@ namespace SmartShift.Services.PositionServiceInterface;
     {
         public Task<List<Position>> GetAllPositions();
         public Task<Position> GetPositionById(int id);
-        public Task CreatePosition(CreatePositionDto position);
-        public Task<bool> UpdatePosition(int id, UpdatePositionDto position);
-        public Task<bool> DeletePosition(int id);
+        public Task<PositionoperationResult> CreatePosition(CreatePositionDto position);
+        public Task<PositionoperationResult> UpdatePosition(int id, UpdatePositionDto position);
+        public Task<PositionoperationResult> DeletePosition(int id);
 
 }
 
