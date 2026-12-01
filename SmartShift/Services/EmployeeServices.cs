@@ -77,5 +77,17 @@ namespace SmartShift.Services
 
         }
 
+        // helper methods
+
+        private async Task<bool>IsEmailUnique (string email, int? id)
+        {
+            return !await _db.Employees.AnyAsync(e => e.Email == email && e.Id != id);
+        }
+
+        private async Task<bool> IsPositionValid(int positionId)
+        {
+            return await _db.Positions.AnyAsync(p => p.Id == positionId);
+        }
+
     }
 }
