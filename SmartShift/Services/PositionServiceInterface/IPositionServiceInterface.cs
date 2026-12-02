@@ -8,9 +8,9 @@ namespace SmartShift.Services.PositionServiceInterface;
     {
         public Task<List<Position>> GetAllPositions();
         public Task<Position> GetPositionById(int id);
-        public Task<PositionoperationResult> CreatePosition(CreatePositionDto position);
-        public Task<PositionoperationResult> UpdatePosition(int id, UpdatePositionDto position);
-        public Task<PositionoperationResult> DeletePosition(int id);
+        public Task<PositionOperationResult> CreatePosition(CreatePositionDto position);
+        public Task<PositionOperationResult> UpdatePosition(int id, UpdatePositionDto position);
+        public Task<PositionOperationResult> DeletePosition(int id);
 
 }
 

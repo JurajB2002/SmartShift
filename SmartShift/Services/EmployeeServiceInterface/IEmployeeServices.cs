@@ -1,5 +1,6 @@
 ﻿using SmartShift.Models;
 using SmartShift.Services.EmployeeDtos;
+using SmartShift.Services.HelperMethodsResult;
 
 namespace SmartShift.Services.EmployeeServiceInterface
 {
@@ -7,8 +8,8 @@ namespace SmartShift.Services.EmployeeServiceInterface
     {
         Task<List<Employee>> GetAllEmployees();
         Task<Employee?> GetEmployeeById(int id);
-        Task CreateEmployee(CreateEmployeeDto employeeDto);
-        Task<bool> UpdateEmployee(int id, UpdateEmployeeDto employeeDto);
-        Task<bool> DeleteEmployee(int id);
+        Task<EmployeeOperationResult> CreateEmployee(CreateEmployeeDto employeeDto);
+        Task<EmployeeOperationResult> UpdateEmployee(int id, UpdateEmployeeDto employeeDto);
+        Task<EmployeeOperationResult> DeleteEmployee(int id);
     }
 }

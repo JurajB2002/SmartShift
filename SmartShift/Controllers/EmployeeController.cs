@@ -1,7 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿
+using Microsoft.AspNetCore.Mvc;
 using SmartShift.Services.EmployeeDtos;
 using SmartShift.Services.EmployeeServiceInterface;
-using System.Threading.Tasks;
+using SmartShift.Services.HelperMethodsResult;
 
 namespace SmartShift.Controllers
 {
@@ -19,81 +20,103 @@ namespace SmartShift.Controllers
         [HttpGet]
         public async Task<IActionResult> GetEmployees()
         {
-            try
-            {
-                var employees = await _employeeServices.GetAllEmployees();
-                return Ok(employees);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Internal server error: {ex.Message}");
-            }
+            var employees = await _employeeServices.GetAllEmployees();
+            return Ok(employees);
         }
 
         [HttpGet("{id}")]
         public async Task<IActionResult> GetEmployee(int id)
         {
-            try
+            var employee = await _employeeServices.GetEmployeeById(id);
+
+            if (employee == null)
             {
-                var employee = await _employeeServices.GetEmployeeById(id);
-                if (employee == null)
-                {
-                    return NotFound();
-                }
-                return Ok(employee);
+                return NotFound();
             }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Internal server error: {ex.Message}");
-            }
+
+            return Ok(employee);
         }
 
         [HttpPost]
-        public async Task<IActionResult> CreateEmployee([FromBody] CreateEmployeeDto employeeDto)
+        public async Task<IActionResult> CreateEmployee(
+            [FromBody] CreateEmployeeDto employeeDto)
         {
-            try
-            {
-                await _employeeServices.CreateEmployee(employeeDto);
+            var response = await _employeeServices.CreateEmployee(employeeDto);
 
-
-                return Ok();
-            }
-            catch (Exception ex)
+            if (response.Status == EmployeeOperationStatus.NotFound)
             {
-                return StatusCode(500, $"Internal server error: {ex.Message}");
+                return NotFound(response.Message);
             }
+
+            if (response.Status == EmployeeOperationStatus.Validation)
+            {
+                return BadRequest(response.Message);
+            }
+
+            if (response.Status == EmployeeOperationStatus.Conflict)
+            {
+                return Conflict(response.Message);
+            }
+
+            if (response.Status == EmployeeOperationStatus.None)
+            {
+                return Ok(response.Message);
+            }
+
+            return StatusCode(500, "Unexpected employee operation result");
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateEmployee(int id, [FromBody] UpdateEmployeeDto employeeDto)
+        public async Task<IActionResult> UpdateEmployee(
+            int id,
+            [FromBody] UpdateEmployeeDto employeeDto)
         {
-            var result = await _employeeServices.UpdateEmployee(id, employeeDto);
-            if (!result)
-            {                 
-                return NotFound();
-            }
-            return NoContent();
-        }
+            var response = await _employeeServices.UpdateEmployee(id, employeeDto);
 
+            if (response.Status == EmployeeOperationStatus.None)
+            {
+                return NoContent();
+            }
+
+            if (response.Status == EmployeeOperationStatus.NotFound)
+            {
+                return NotFound(response.Message);
+            }
+
+            if (response.Status == EmployeeOperationStatus.Validation)
+            {
+                return BadRequest(response.Message);
+            }
+
+            if (response.Status == EmployeeOperationStatus.Conflict)
+            {
+                return Conflict(response.Message);
+            }
+
+            return StatusCode(500, "Unexpected employee operation result");
+        }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteEmployee(int id)
         {
-            try
+            var response = await _employeeServices.DeleteEmployee(id);
+
+            if (response.Status == EmployeeOperationStatus.None)
             {
-                var result = await _employeeServices.DeleteEmployee(id);
-                if (!result)
-                {
-                    return NotFound();
-                }
                 return NoContent();
             }
-            catch (Exception ex)
+
+            if (response.Status == EmployeeOperationStatus.NotFound)
             {
-                return StatusCode(500, $"Internal server error: {ex.Message}");
+                return NotFound(response.Message);
             }
 
+            if (response.Status == EmployeeOperationStatus.Conflict)
+            {
+                return Conflict(response.Message);
+            }
+
+            return StatusCode(500, "Unexpected employee operation result");
         }
     }
-
 }

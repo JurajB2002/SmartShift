@@ -3,6 +3,7 @@ using SmartShift.Data;
 using SmartShift.Models;
 using SmartShift.Services.EmployeeDtos;
 using SmartShift.Services.EmployeeServiceInterface;
+using SmartShift.Services.HelperMethodsResult;
 
 namespace SmartShift.Services
 {
@@ -28,8 +29,26 @@ namespace SmartShift.Services
 
         }
 
-        public async Task CreateEmployee(CreateEmployeeDto emp)
+        public async Task<EmployeeOperationResult> CreateEmployee(CreateEmployeeDto emp)
         {
+            var uniqueEmail = await IsEmailUnique(emp.Email, null);
+            if (!uniqueEmail)
+            {
+                return new EmployeeOperationResult
+                {
+                    Message = "Email already exists.",
+                    Status = EmployeeOperationStatus.Conflict
+                };
+            }
+            var validPosition = await IsPositionValid(emp.PositionId);
+            if (!validPosition)
+            {
+                return new EmployeeOperationResult
+                {
+                    Message = "Invalid position ID.",
+                    Status = EmployeeOperationStatus.Validation
+                };
+            }
             Employee employee = new Employee()
             {
                 Name = emp.Name,
@@ -42,23 +61,66 @@ namespace SmartShift.Services
             };
             _db.Employees.Add(employee);
             await _db.SaveChangesAsync();
+            return new EmployeeOperationResult { Status = EmployeeOperationStatus.None  };
 
         }
 
-        public async Task<bool> DeleteEmployee(int Id)
+        public async Task<EmployeeOperationResult> DeleteEmployee(int Id)
         {
+          
             var employee = await _db.Employees.Where(e => e.Id == Id).FirstOrDefaultAsync();
-            if (employee != null)
+            if (employee == null)
             {
-                _db.Employees.Remove(employee);
-                await _db.SaveChangesAsync();
-                return true;
+
+                return new EmployeeOperationResult
+                {
+                    Message = "Employee not found.",
+                    Status = EmployeeOperationStatus.NotFound
+                };
+
             }
-            return false;
+
+            var hasActiveShifts = await HasActiveShifts(employee.Id);
+            if (hasActiveShifts)
+            {
+
+                employee.IsActive = false;
+                await _db.SaveChangesAsync();
+                return new EmployeeOperationResult
+                {
+                    Message = "Employee has active shifts. Marked as inactive.",
+                    Status = EmployeeOperationStatus.Validation
+                };
+
+
+
+            }
+            return new EmployeeOperationResult { Status = EmployeeOperationStatus.None} ;
 
         }
-        public async Task<bool> UpdateEmployee(int id, UpdateEmployeeDto emp)
+        public async Task<EmployeeOperationResult> UpdateEmployee(int id, UpdateEmployeeDto emp)
         {
+            var uniqueEmail = await IsEmailUnique(emp.Email, id);
+            if (!uniqueEmail)
+            {
+                return new EmployeeOperationResult
+                {
+                    Message = "Email already exists.",
+                    Status = EmployeeOperationStatus.Conflict
+                };
+            }
+
+            var validPosition = await IsPositionValid(emp.PositionId);
+            if (!validPosition)
+            {
+                return new EmployeeOperationResult
+                {
+                    Message = "Invalid position ID.",
+                    Status = EmployeeOperationStatus.Validation
+                };
+            }
+
+
             var employee = await _db.Employees.Where(e => e.Id == id).FirstOrDefaultAsync();
             if (employee != null)
             {
@@ -68,18 +130,21 @@ namespace SmartShift.Services
                 employee.Phone = emp.Phone;
                 employee.PositionId = emp.PositionId;
                 await _db.SaveChangesAsync();
-                return true;
+                return new EmployeeOperationResult { Status = EmployeeOperationStatus.None};
             }
-            else
+
+            return new EmployeeOperationResult
             {
-                return false;
-            }
+                Message = "Employee not found.",
+                Status = EmployeeOperationStatus.NotFound
+            };
+
 
         }
 
         // helper methods
 
-        private async Task<bool>IsEmailUnique (string email, int? id)
+        private async Task<bool> IsEmailUnique(string email, int? id)
         {
             return !await _db.Employees.AnyAsync(e => e.Email == email && e.Id != id);
         }
@@ -89,5 +154,10 @@ namespace SmartShift.Services
             return await _db.Positions.AnyAsync(p => p.Id == positionId);
         }
 
+        private async Task<bool> HasActiveShifts(int id)
+        {
+            return await _db.Shifts.AnyAsync(s => s.EmployeeId == id && s.StartTime > DateTime.UtcNow);
+
+        }
     }
 }

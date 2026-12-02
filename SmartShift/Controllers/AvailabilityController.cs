@@ -1,6 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿
+using Microsoft.AspNetCore.Mvc;
 using SmartShift.Services.AvailabilityDto;
 using SmartShift.Services.AvailabilityServiceInterface;
+using SmartShift.Services.HelperMethodsResult;
 
 namespace SmartShift.Controllers
 {
@@ -9,6 +11,7 @@ namespace SmartShift.Controllers
     public class AvailabilityController : ControllerBase
     {
         private readonly IAvailabilityInterface _availabilityService;
+
         public AvailabilityController(IAvailabilityInterface availabilityService)
         {
             _availabilityService = availabilityService;
@@ -25,40 +28,90 @@ namespace SmartShift.Controllers
         public async Task<IActionResult> GetAvailabilityById(int id)
         {
             var availability = await _availabilityService.GetAvailabilityById(id);
+
             if (availability == null)
             {
                 return NotFound();
             }
+
             return Ok(availability);
         }
 
         [HttpPost]
-        public async Task<IActionResult> CreateAvailability([FromBody] AvailabilitysDto availability)
+        public async Task<IActionResult> CreateAvailability(
+            [FromBody] AvailabilitysDto availability)
         {
-            await _availabilityService.CreateAvailability(availability);
-            return Ok();
+            var response = await _availabilityService.CreateAvailability(availability);
+
+            if (response.Status == AvailabilityOperationStatus.NotFound)
+            {
+                return NotFound(response.Message);
+            }
+
+            if (response.Status == AvailabilityOperationStatus.Validation)
+            {
+                return BadRequest(response.Message);
+            }
+
+            if (response.Status == AvailabilityOperationStatus.Conflict)
+            {
+                return Conflict(response.Message);
+            }
+
+            if (response.Status == AvailabilityOperationStatus.None)
+            {
+                return Ok(response.Message);
+            }
+
+            return StatusCode(500, "Unexpected availability operation result");
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateAvailability(int id, [FromBody] AvailabilitysDto availability)
+        public async Task<IActionResult> UpdateAvailability(
+            int id,
+            [FromBody] AvailabilitysDto availability)
         {
-            var result = await _availabilityService.UpdateAvailability(id, availability);
-            if (!result)
+            var response = await _availabilityService.UpdateAvailability(id, availability);
+
+            if (response.Status == AvailabilityOperationStatus.None)
             {
-                return NotFound();
+                return NoContent();
             }
-            return NoContent();
+
+            if (response.Status == AvailabilityOperationStatus.NotFound)
+            {
+                return NotFound(response.Message);
+            }
+
+            if (response.Status == AvailabilityOperationStatus.Validation)
+            {
+                return BadRequest(response.Message);
+            }
+
+            if (response.Status == AvailabilityOperationStatus.Conflict)
+            {
+                return Conflict(response.Message);
+            }
+
+            return StatusCode(500, "Unexpected availability operation result");
         }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteAvailability(int id)
         {
-            var result = await _availabilityService.DeleteAvailability(id);
-            if (!result)
+            var response = await _availabilityService.DeleteAvailability(id);
+
+            if (response)
+            {
+                return NoContent();
+            }
+
+            if (!response)
             {
                 return NotFound();
             }
-            return NoContent();
+
+            return StatusCode(500, "Unexpected availability operation result");
         }
     }
 }

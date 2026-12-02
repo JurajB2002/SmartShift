@@ -1,5 +1,6 @@
 ﻿using SmartShift.Models;
 using SmartShift.Services.AvailabilityDto;
+using SmartShift.Services.HelperMethodsResult;
 
 
 
@@ -9,8 +10,8 @@ namespace SmartShift.Services.AvailabilityServiceInterface
     {
         public Task<List<Availability>> GetAllAvailabilities();
         public Task<Availability> GetAvailabilityById(int id);
-        public Task CreateAvailability(AvailabilitysDto availability);
-        public Task<bool> UpdateAvailability(int id, AvailabilitysDto availability);
+        public Task<AvailabilityOperationResult> CreateAvailability(AvailabilitysDto availability);
+        public Task<AvailabilityOperationResult> UpdateAvailability(int id, AvailabilitysDto availability);
         public Task<bool> DeleteAvailability(int id);
     }
 }

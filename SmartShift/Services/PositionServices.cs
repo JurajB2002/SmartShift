@@ -15,7 +15,7 @@ namespace SmartShift.Services
         {
             _db = db;
         }
-        public async Task<PositionoperationResult> CreatePosition(CreatePositionDto position)
+        public async Task<PositionOperationResult> CreatePosition(CreatePositionDto position)
         {
             var isPositionNameUnique = await IsPositionNameUnique(position.Name, null);
             if (isPositionNameUnique.Result != PositionOperationStatus.None)
@@ -29,14 +29,14 @@ namespace SmartShift.Services
             };
             _db.Positions.Add(newPosition);
             await _db.SaveChangesAsync();
-            return new PositionoperationResult
+            return new PositionOperationResult
             {
                 Result = PositionOperationStatus.None,
                 Message = "Position created successfully."
             };
         }
 
-        public async Task<PositionoperationResult> DeletePosition(int id)
+        public async Task<PositionOperationResult> DeletePosition(int id)
         {
             var isInUseResult = await IsPositionInUse(id);
             if (isInUseResult.Result == PositionOperationStatus.Conflict)
@@ -49,14 +49,14 @@ namespace SmartShift.Services
             {
                 _db.Positions.Remove(position);
                 await _db.SaveChangesAsync();
-                return new PositionoperationResult
+                return new PositionOperationResult      
                 {
                     Result = PositionOperationStatus.None,
                     Message = "Position deleted successfully."
                 };
             }
 
-            return new PositionoperationResult
+            return new PositionOperationResult
             {
                 Result = PositionOperationStatus.NotFound,
                 Message = "Position not found."
@@ -77,13 +77,13 @@ namespace SmartShift.Services
             return await _db.Positions.FirstOrDefaultAsync(p => p.Id == id);
         }
 
-        public async Task<PositionoperationResult> UpdatePosition(int id, UpdatePositionDto position)
+        public async Task<PositionOperationResult> UpdatePosition(int id, UpdatePositionDto position)
         {
             
             var existingPosition = await _db.Positions.FirstOrDefaultAsync(p => p.Id == id);
             if (existingPosition == null)
             {
-                return new PositionoperationResult { Message = "Position id doesn't exist", Result= PositionOperationStatus.NotFound };
+                return new PositionOperationResult { Message = "Position id doesn't exist", Result= PositionOperationStatus.NotFound };
             }
             var isPositionNameUnique = await IsPositionNameUnique(position.Name, id);
             if (isPositionNameUnique.Result != PositionOperationStatus.None)
@@ -93,26 +93,26 @@ namespace SmartShift.Services
             existingPosition.Name = position.Name;
             existingPosition.Description = position.Description;
             await _db.SaveChangesAsync();
-            return new PositionoperationResult { Result = PositionOperationStatus.None };
+            return new PositionOperationResult { Result = PositionOperationStatus.None };
 
         }
 
         // Helper methods 
-        private async Task<PositionoperationResult> IsPositionNameUnique(string Name, int? ExcludePositionId)
+        private async Task<PositionOperationResult> IsPositionNameUnique(string Name, int? ExcludePositionId)
         {
             var existingPosition = await _db.Positions.FirstOrDefaultAsync(p => p.Name == Name);
             if (existingPosition != null)
             {
                   if (ExcludePositionId.HasValue && existingPosition.Id == ExcludePositionId.Value)
                 {
-                    return new PositionoperationResult
+                    return new PositionOperationResult
                     {
                         Result = PositionOperationStatus.None
                     };
                 }
                 else
                 {
-                    return new PositionoperationResult
+                    return new PositionOperationResult
                     {
                         Result = PositionOperationStatus.Conflict,
                         Message = "Position name already exists."
@@ -121,7 +121,7 @@ namespace SmartShift.Services
             }
 
                 
-                return new PositionoperationResult
+                return new PositionOperationResult
                 {
                     Result = PositionOperationStatus.None
                 };
@@ -129,18 +129,18 @@ namespace SmartShift.Services
 
 
         }
-        private async Task<PositionoperationResult> IsPositionInUse(int positionId)
+        private async Task<PositionOperationResult> IsPositionInUse(int positionId)
         {
             var isInUse = await _db.Employees.AnyAsync(e => e.PositionId == positionId);
             if (isInUse)
             {
-                  return new PositionoperationResult
+                  return new PositionOperationResult
                 {
                     Result = PositionOperationStatus.Conflict,
                     Message = "Position is in use by an employee."
                 };
             }
-            return new PositionoperationResult
+            return new PositionOperationResult
             {
                 Result = PositionOperationStatus.None
             };

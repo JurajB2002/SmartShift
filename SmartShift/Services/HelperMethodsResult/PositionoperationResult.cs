@@ -1,6 +1,6 @@
 ﻿namespace SmartShift.Services.HelperMethodsResult
 {
-    public class PositionoperationResult
+    public class PositionOperationResult
     {
         public string? Message { get; set; }
         public PositionOperationStatus Result { get; set; }
