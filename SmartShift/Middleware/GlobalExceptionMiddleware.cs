@@ -1,14 +1,21 @@
-﻿namespace SmartShift.Middleware
+﻿
+using Microsoft.EntityFrameworkCore;
+
+namespace SmartShift.Middleware
 {
     public class GlobalExceptionMiddleware
     {
         private readonly RequestDelegate _next;
         private readonly ILogger<GlobalExceptionMiddleware> _logger;
-        public GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExceptionMiddleware> logger)
+
+        public GlobalExceptionMiddleware(
+            RequestDelegate next,
+            ILogger<GlobalExceptionMiddleware> logger)
         {
             _next = next;
             _logger = logger;
         }
+
         public async Task InvokeAsync(HttpContext context)
         {
             try
@@ -17,17 +24,44 @@
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An unhandled exception occurred.");
                 if (context.Response.HasStarted)
-                {
                     throw;
-                }
-                context.Response.StatusCode = 500;
+
+                _logger.LogError(ex, "An unhandled exception occurred.");
+
+                var statusCode = ex switch
+                {
+                    UnauthorizedAccessException =>
+                        StatusCodes.Status401Unauthorized,
+
+                    KeyNotFoundException =>
+                        StatusCodes.Status404NotFound,
+
+                    ArgumentException =>
+                        StatusCodes.Status400BadRequest,
+
+                    InvalidOperationException =>
+                        StatusCodes.Status409Conflict,
+
+                    DbUpdateException =>
+                        StatusCodes.Status500InternalServerError,
+
+                    _ => StatusCodes.Status500InternalServerError
+                };
+
+                context.Response.Clear();
+                context.Response.StatusCode = statusCode;
                 context.Response.ContentType = "application/json";
-                var response = new { message = "An unexpected error occurred. Please try again later. voiiii" };
+
+                var response = new
+                {
+                    message = statusCode == 500
+                        ? "An unexpected error occurred. Please try again later."
+                        : ex.Message
+                };
+
                 await context.Response.WriteAsJsonAsync(response);
             }
         }
-
     }
 }

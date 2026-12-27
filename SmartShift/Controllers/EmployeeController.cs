@@ -1,4 +1,5 @@
 ﻿
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SmartShift.Services.EmployeeDtos;
 using SmartShift.Services.EmployeeServiceInterface;
@@ -6,6 +7,7 @@ using SmartShift.Services.HelperMethodsResult;
 
 namespace SmartShift.Controllers
 {
+    [Authorize(Roles = "Admin,Manager")]
     [ApiController]
     [Route("api/[controller]")]
     public class EmployeeController : ControllerBase

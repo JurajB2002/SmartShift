@@ -1,4 +1,8 @@
-﻿namespace SmartShift.Models
+﻿using SmartShift.Models.Users;
+using SmartShift.Models.Users;
+
+namespace SmartShift.Models
+
 {
     public class Employee
     {
@@ -25,6 +29,6 @@
 
         public ICollection<Availability> Availabilities { get; set; }
             = new List<Availability>();
-
+        public User? User { get; set; }
     }
 }

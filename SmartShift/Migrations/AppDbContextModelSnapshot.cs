@@ -96,11 +96,9 @@ namespace SmartShift.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Description")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("Name")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.HasKey("Id");
@@ -123,14 +121,12 @@ namespace SmartShift.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("ShiftType")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<DateTime>("StartTime")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.HasKey("Id");
@@ -138,6 +134,39 @@ namespace SmartShift.Migrations
                     b.HasIndex("EmployeeId");
 
                     b.ToTable("Shifts", "public");
+                });
+
+            modelBuilder.Entity("SmartShift.Models.Users.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("EmployeeId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("EmployeeId")
+                        .IsUnique();
+
+                    b.ToTable("Users", "public");
                 });
 
             modelBuilder.Entity("SmartShift.Models.Availability", b =>
@@ -173,11 +202,22 @@ namespace SmartShift.Migrations
                     b.Navigation("Employee");
                 });
 
+            modelBuilder.Entity("SmartShift.Models.Users.User", b =>
+                {
+                    b.HasOne("SmartShift.Models.Employee", "Employee")
+                        .WithOne("User")
+                        .HasForeignKey("SmartShift.Models.Users.User", "EmployeeId");
+
+                    b.Navigation("Employee");
+                });
+
             modelBuilder.Entity("SmartShift.Models.Employee", b =>
                 {
                     b.Navigation("Availabilities");
 
                     b.Navigation("Shifts");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("SmartShift.Models.Position", b =>

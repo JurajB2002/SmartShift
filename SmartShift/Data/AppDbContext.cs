@@ -1,6 +1,7 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
 using SmartShift.Models;
+using SmartShift.Models.Users;
 
 
 namespace SmartShift.Data
@@ -15,10 +16,21 @@ namespace SmartShift.Data
         public DbSet<Shift> Shifts { get; set; }
         public DbSet<Position> Positions { get; set; }
         public DbSet<Availability> Availabilities { get; set; }
+        public DbSet<User> Users { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.Email)
+                .IsUnique();
+
+            modelBuilder.Entity<User>()
+                .HasOne(u => u.Employee)
+                .WithOne(e => e.User)
+                .HasForeignKey<User>(u => u.EmployeeId)
+                .IsRequired(false);
 
             modelBuilder.HasDefaultSchema("public");
         }

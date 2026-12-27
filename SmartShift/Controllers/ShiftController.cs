@@ -1,7 +1,9 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using SmartShift.Services.ShiftDto;
 using SmartShift.Services.ShiftInterface;
 using SmartShift.Services.ShiftResult;
+using System.Security.Claims;
 
 namespace SmartShift.Controllers
 {
@@ -14,21 +16,22 @@ namespace SmartShift.Controllers
         {
             this.shiftInterface = shiftInterface;
         }
+        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetAllShifts()
         {
-                var shifts = await shiftInterface.GetAllShifts();
-                return Ok(shifts);
+            var shifts = await shiftInterface.GetAllShifts();
+            return Ok(shifts);
         }
         [HttpGet("{id}")]
         public async Task<IActionResult> GetShiftById(int id)
         {
-                var shift = await shiftInterface.GetShiftById(id);
-                if (shift == null)
-                {
-                    return NotFound();
-                }
-                return Ok(shift);
+            var shift = await shiftInterface.GetShiftById(id);
+            if (shift == null)
+            {
+                return NotFound();
+            }
+            return Ok(shift);
         }
 
         [HttpPost]
@@ -68,7 +71,7 @@ namespace SmartShift.Controllers
 
             if (response.Status == ShiftOperationStatus.None)
             {
-               return NoContent();
+                return NoContent();
             }
 
             if (response.Status == ShiftOperationStatus.NotFound)
@@ -105,5 +108,24 @@ namespace SmartShift.Controllers
             return StatusCode(500, "Unexpected shift operation result");
 
         }
+        [Authorize(Roles = "Employee")]
+        [HttpGet("my-shifts")]
+        public async Task<IActionResult> GetMyShifts()
+        {
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+
+            if (userIdClaim == null)
+                return Unauthorized();
+
+            if (!int.TryParse(userIdClaim.Value, out int userId))
+                return Unauthorized();
+
+            var shifts = await shiftInterface.GetMyShifts(userId);
+
+            return Ok(shifts);
+        }
+
+
+
     }
 }

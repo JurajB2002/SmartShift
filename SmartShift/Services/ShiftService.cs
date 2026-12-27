@@ -115,6 +115,29 @@ namespace SmartShift.Services
             return new ShiftOperationResult { Message = "Shift successfully updated" , Status = ShiftOperationStatus.None };
         }
 
+        public async Task<List<Shift>> GetMyShifts(int? userId)
+        {
+            if (userId == null || userId <= 0)
+                throw new ArgumentException("Invalid User ID.", nameof(userId));
+
+            var user = await _db.Users
+                .FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+                throw new KeyNotFoundException("User not found.");
+
+            if (user.EmployeeId == null)
+                throw new InvalidOperationException("User is not linked to an employee.");
+
+            var shifts = await _db.Shifts
+                .Where(s => s.EmployeeId == user.EmployeeId)
+                .OrderBy(s => s.StartTime)
+                .ToListAsync();
+
+            return shifts;
+
+        }
+
 
         // Helper metode
 
@@ -202,7 +225,6 @@ namespace SmartShift.Services
                 };
 
             }
-
 
             return new ShiftOperationResult
                 {
