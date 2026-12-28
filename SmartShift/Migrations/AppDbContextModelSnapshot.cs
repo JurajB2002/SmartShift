@@ -114,9 +114,6 @@ namespace SmartShift.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("EmployeeId")
-                        .HasColumnType("integer");
-
                     b.Property<DateTime>("EndTime")
                         .HasColumnType("timestamp with time zone");
 
@@ -131,9 +128,31 @@ namespace SmartShift.Migrations
 
                     b.HasKey("Id");
 
+                    b.ToTable("Shifts", "public");
+                });
+
+            modelBuilder.Entity("SmartShift.Models.ShiftEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ShiftId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
                     b.HasIndex("EmployeeId");
 
-                    b.ToTable("Shifts", "public");
+                    b.HasIndex("ShiftId", "EmployeeId")
+                        .IsUnique();
+
+                    b.ToTable("ShiftEntries", "public");
                 });
 
             modelBuilder.Entity("SmartShift.Models.Users.User", b =>
@@ -191,15 +210,23 @@ namespace SmartShift.Migrations
                     b.Navigation("Position");
                 });
 
-            modelBuilder.Entity("SmartShift.Models.Shift", b =>
+            modelBuilder.Entity("SmartShift.Models.ShiftEntry", b =>
                 {
                     b.HasOne("SmartShift.Models.Employee", "Employee")
-                        .WithMany("Shifts")
+                        .WithMany("ShiftEntries")
                         .HasForeignKey("EmployeeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("SmartShift.Models.Shift", "Shift")
+                        .WithMany("ShiftEntries")
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Employee");
+
+                    b.Navigation("Shift");
                 });
 
             modelBuilder.Entity("SmartShift.Models.Users.User", b =>
@@ -215,7 +242,7 @@ namespace SmartShift.Migrations
                 {
                     b.Navigation("Availabilities");
 
-                    b.Navigation("Shifts");
+                    b.Navigation("ShiftEntries");
 
                     b.Navigation("User");
                 });
@@ -223,6 +250,11 @@ namespace SmartShift.Migrations
             modelBuilder.Entity("SmartShift.Models.Position", b =>
                 {
                     b.Navigation("Employees");
+                });
+
+            modelBuilder.Entity("SmartShift.Models.Shift", b =>
+                {
+                    b.Navigation("ShiftEntries");
                 });
 #pragma warning restore 612, 618
         }

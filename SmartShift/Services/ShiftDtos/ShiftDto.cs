@@ -7,7 +7,7 @@ namespace SmartShift.Services.ShiftDto
     {
         [Required]
         [Range(1, int.MaxValue)]
-        public int EmployeeId { get; set; }
+        public List<int> EmployeeIds { get; set; } = new List<int>();
 
         [Required]
         [CostumAvailabilityDate]

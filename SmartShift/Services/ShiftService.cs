@@ -5,6 +5,7 @@ using SmartShift.Services.ShiftInterface;
 using SmartShift.Models;
 using Microsoft.EntityFrameworkCore;
 using SmartShift.Services.ShiftResult;
+using SmartShift.Services.CommonDtos;
 
 namespace SmartShift.Services
 {
@@ -19,25 +20,23 @@ namespace SmartShift.Services
 
         public async Task<ShiftOperationResult> CreateShift(ShiftDtos shift)
         {
-
-
             var isShiftValid = IsShiftDurationValid(shift);
-
 
             if (isShiftValid.Status != ShiftOperationStatus.None)
                 return isShiftValid;
 
             var isEmployeeAvailable = await IsEmployeeAvailable(shift);
 
-
             if (isEmployeeAvailable.Status != ShiftOperationStatus.None)
                 return isEmployeeAvailable;
 
-
-
             var newShift = new Shift
             {
-                EmployeeId = shift.EmployeeId,
+                ShiftEntries = shift.EmployeeIds.Select(employeeId => new ShiftEntry
+                {
+                    EmployeeId = employeeId
+                }).ToList(),
+
                 StartTime = shift.StartTime,
                 EndTime = shift.EndTime,
                 ShiftType = shift.ShiftType,
@@ -47,7 +46,12 @@ namespace SmartShift.Services
             _db.Shifts.Add(newShift);
             await _db.SaveChangesAsync();
 
-            return new ShiftOperationResult { Message = "Successfully created a shift.", Id = newShift.Id, Status= ShiftOperationStatus.None };
+            return new ShiftOperationResult
+            {
+                Message = "Successfully created a shift.",
+                Id = newShift.Id,
+                Status = ShiftOperationStatus.None
+            };
         }
 
         public async Task<ShiftOperationResult> DeleteShift(int id)
@@ -56,42 +60,88 @@ namespace SmartShift.Services
                 .FirstOrDefaultAsync(s => s.Id == id);
 
             if (shiftToDelete == null)
-                return new ShiftOperationResult { Message = "There is no shift to delete", Status = ShiftOperationStatus.NotFound };
-            
+            {
+                return new ShiftOperationResult
+                {
+                    Message = "There is no shift to delete.",
+                    Status = ShiftOperationStatus.NotFound
+                };
+            }
+
             _db.Shifts.Remove(shiftToDelete);
             await _db.SaveChangesAsync();
 
-            return new ShiftOperationResult {Message = "Successfully deleted the shift.", Status = ShiftOperationStatus.None };
+            return new ShiftOperationResult
+            {
+                Message = "Successfully deleted the shift.",
+                Status = ShiftOperationStatus.None
+            };
         }
 
-        public async Task<List<Shift>> GetAllShifts()
+        public async Task<PageResultShift> GetAllShifts(int currentPage, int pageSize)
         {
-            return await _db.Shifts
+            if (currentPage < 1)
+                currentPage = 1;
+
+            if (pageSize < 1)
+                pageSize = 10;
+
+            if (pageSize > 100)
+                pageSize = 100;
+
+            var query = _db.Shifts
                 .AsNoTracking()
-                .Where(s => s.StartTime >= DateTime.UtcNow)
+                .AsQueryable();
+
+            var totalShifts = await query.CountAsync();
+
+            var totalPages = (int)Math.Ceiling(
+                totalShifts / (double)pageSize);
+
+            var shifts = await query
+                .Include(s => s.ShiftEntries)
+                    .ThenInclude(se => se.Employee)
                 .OrderBy(s => s.StartTime)
+                .ThenBy(s => s.Id)
+                .Skip((currentPage - 1) * pageSize)
+                .Take(pageSize)
                 .ToListAsync();
+
+            return new PageResultShift
+            {
+                CurrentPage = currentPage,
+                Totalpage = totalPages,
+                PageSize = pageSize,
+                Totalcount = totalShifts,
+                Items = shifts
+            };
         }
 
         public async Task<Shift?> GetShiftById(int id)
         {
             return await _db.Shifts
                 .AsNoTracking()
+                .Include(s => s.ShiftEntries)
+                    .ThenInclude(se => se.Employee)
                 .FirstOrDefaultAsync(s => s.Id == id);
         }
 
         public async Task<ShiftOperationResult> UpdateShift(int id, ShiftDtos shift)
         {
-            
             var shiftToUpdate = await _db.Shifts
+                .Include(s => s.ShiftEntries)
                 .FirstOrDefaultAsync(s => s.Id == id);
 
             if (shiftToUpdate == null)
-                return new ShiftOperationResult {Message = "There is no shift to update", Status = ShiftOperationStatus.NotFound };
-
+            {
+                return new ShiftOperationResult
+                {
+                    Message = "There is no shift to update.",
+                    Status = ShiftOperationStatus.NotFound
+                };
+            }
 
             var isShiftValid = IsShiftDurationValid(shift);
-
 
             if (isShiftValid.Status != ShiftOperationStatus.None)
                 return isShiftValid;
@@ -101,10 +151,16 @@ namespace SmartShift.Services
             if (isEmployeeAvailable.Status != ShiftOperationStatus.None)
                 return isEmployeeAvailable;
 
+            var newShiftEntries = shift.EmployeeIds.Select(employeeId =>
+                new ShiftEntry
+                {
+                    EmployeeId = employeeId,
+                    ShiftId = shiftToUpdate.Id
+                }).ToList();
 
+            _db.ShiftEntries.RemoveRange(shiftToUpdate.ShiftEntries);
 
-
-            shiftToUpdate.EmployeeId = shift.EmployeeId;
+            shiftToUpdate.ShiftEntries = newShiftEntries;
             shiftToUpdate.StartTime = shift.StartTime;
             shiftToUpdate.EndTime = shift.EndTime;
             shiftToUpdate.ShiftType = shift.ShiftType;
@@ -112,7 +168,12 @@ namespace SmartShift.Services
 
             await _db.SaveChangesAsync();
 
-            return new ShiftOperationResult { Message = "Shift successfully updated" , Status = ShiftOperationStatus.None };
+            return new ShiftOperationResult
+            {
+                Message = "Shift successfully updated.",
+                Id = shiftToUpdate.Id,
+                Status = ShiftOperationStatus.None
+            };
         }
 
         public async Task<List<Shift>> GetMyShifts(int? userId)
@@ -127,109 +188,138 @@ namespace SmartShift.Services
                 throw new KeyNotFoundException("User not found.");
 
             if (user.EmployeeId == null)
-                throw new InvalidOperationException("User is not linked to an employee.");
+                throw new InvalidOperationException(
+                    "User is not linked to an employee.");
 
             var shifts = await _db.Shifts
-                .Where(s => s.EmployeeId == user.EmployeeId)
+                .AsNoTracking()
+                .Where(s => s.ShiftEntries.Any(
+                    se => se.EmployeeId == user.EmployeeId))
+                .Include(s => s.ShiftEntries)
+                    .ThenInclude(se => se.Employee)
                 .OrderBy(s => s.StartTime)
+                .ThenBy(s => s.Id)
                 .ToListAsync();
 
             return shifts;
-
         }
 
-
-        // Helper metode
+        // Helper methods
 
         private async Task<ShiftOperationResult> IsEmployeeAvailable(
             ShiftDtos shift,
             int? excludeShiftId = null)
         {
-
-            var employeeExists = await _db.Employees
-                .AnyAsync(e =>
-                    e.Id == shift.EmployeeId
-                    );
-
-            if (!employeeExists)
-                return new ShiftOperationResult 
-                { 
-                     Message = "Employee does not exist.",
-                     Status = ShiftOperationStatus.NotFound
-
+            if (shift.EmployeeIds == null || !shift.EmployeeIds.Any())
+            {
+                return new ShiftOperationResult
+                {
+                    Message = "At least one employee must be assigned to the shift.",
+                    Status = ShiftOperationStatus.Validation
                 };
+            }
 
-            var employeeIsActive = await _db.Employees
-                .AnyAsync(e =>
-                    e.Id == shift.EmployeeId &&
-                    e.IsActive);
-
-            if (!employeeIsActive)
-                return new ShiftOperationResult 
-                { 
-                    Message = "Employee is not active.",
-                    Status = ShiftOperationStatus.Conflict
+            if (shift.EmployeeIds.Count != shift.EmployeeIds.Distinct().Count())
+            {
+                return new ShiftOperationResult
+                {
+                    Message = "Duplicate employee IDs found in the shift.",
+                    Status = ShiftOperationStatus.Validation
                 };
-
+            }
 
             var startDate = DateOnly.FromDateTime(shift.StartTime);
             var endDate = DateOnly.FromDateTime(shift.EndTime);
 
-            var isUnavailable = await _db.Availabilities
-                .AnyAsync(a =>
-                    a.EmployeeId == shift.EmployeeId &&
-                    a.Date >= startDate &&
-                    a.Date <= endDate);
+            foreach (var employeeId in shift.EmployeeIds)
+            {
+                var employee = await _db.Employees
+                    .FirstOrDefaultAsync(e => e.Id == employeeId);
 
-            if (isUnavailable)
-                return new ShiftOperationResult { Message = "Employee is unavailable at that time", Status = ShiftOperationStatus.Conflict };
+                if (employee == null)
+                {
+                    return new ShiftOperationResult
+                    {
+                        Message = $"Employee with ID {employeeId} does not exist.",
+                        Status = ShiftOperationStatus.NotFound
+                    };
+                }
 
+                if (!employee.IsActive)
+                {
+                    return new ShiftOperationResult
+                    {
+                        Message = $"Employee with ID {employeeId} is not active.",
+                        Status = ShiftOperationStatus.Conflict
+                    };
+                }
 
-            var hasOverlappingShift = await _db.Shifts
-                .AnyAsync(s =>
-                    s.EmployeeId == shift.EmployeeId &&
-                    (!excludeShiftId.HasValue || s.Id != excludeShiftId.Value) &&
-                    s.StartTime < shift.EndTime &&
-                    s.EndTime > shift.StartTime);
+                var isUnavailable = await _db.Availabilities
+                    .AnyAsync(a =>
+                        a.EmployeeId == employeeId &&
+                        a.Date >= startDate &&
+                        a.Date <= endDate);
 
-            if (hasOverlappingShift)
-                return new ShiftOperationResult { Message = "Employee has overlapping shifts", Status = ShiftOperationStatus.Conflict };
+                if (isUnavailable)
+                {
+                    return new ShiftOperationResult
+                    {
+                        Message = $"Employee with ID {employeeId} is unavailable.",
+                        Status = ShiftOperationStatus.Conflict
+                    };
+                }
 
-            return new ShiftOperationResult { Message = "", Status = ShiftOperationStatus.None };
+                var hasOverlappingShift = await _db.Shifts
+                    .AnyAsync(s =>
+                        s.ShiftEntries.Any(se => se.EmployeeId == employeeId) &&
+                        (!excludeShiftId.HasValue ||
+                         s.Id != excludeShiftId.Value) &&
+                        s.StartTime < shift.EndTime &&
+                        s.EndTime > shift.StartTime);
+
+                if (hasOverlappingShift)
+                {
+                    return new ShiftOperationResult
+                    {
+                        Message = $"Employee with ID {employeeId} has overlapping shifts.",
+                        Status = ShiftOperationStatus.Conflict
+                    };
+                }
+            }
+
+            return new ShiftOperationResult
+            {
+                Message = "All employees are available.",
+                Status = ShiftOperationStatus.None
+            };
         }
 
         private ShiftOperationResult IsShiftDurationValid(ShiftDtos shift)
         {
-            var duration = shift.EndTime - shift.StartTime;
-
-
             if (shift.EndTime <= shift.StartTime)
             {
                 return new ShiftOperationResult
                 {
-              
                     Message = "Shift end time must be after start time.",
                     Status = ShiftOperationStatus.Validation
                 };
             }
 
+            var duration = shift.EndTime - shift.StartTime;
+
             if (duration.TotalHours < 4 || duration.TotalHours > 12)
             {
                 return new ShiftOperationResult
                 {
-                  
                     Message = "Shift duration must be between 4 and 12 hours.",
                     Status = ShiftOperationStatus.Validation
-
-
                 };
-
             }
 
             return new ShiftOperationResult
-                {
-                    Message = "Shift duration is valid.",
-                    Status = ShiftOperationStatus.None
+            {
+                Message = "Shift duration is valid.",
+                Status = ShiftOperationStatus.None
             };
         }
     }

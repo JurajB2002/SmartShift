@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SmartShift.Data;
 using SmartShift.Models;
+using SmartShift.Services.CommonDtos;
 using SmartShift.Services.EmployeeDtos;
 using SmartShift.Services.EmployeeServiceInterface;
 using SmartShift.Services.HelperMethodsResult;
@@ -15,10 +16,51 @@ namespace SmartShift.Services
             _db = db;
         }
 
-        public async Task<List<Employee>> GetAllEmployees()
+        public async Task<PageResultEmployee> GetAllEmployees(int currentPage, int pageSize, bool? isActive, string? firstName, string? lastName, string? email)
         {
+            if (currentPage < 1)
+                currentPage = 1;
 
-            return await _db.Employees.ToListAsync();
+            if (pageSize < 1)
+                pageSize = 10;
+
+            if (pageSize > 100)
+                pageSize = 100;
+
+            var query = _db.Employees.AsQueryable();
+
+            if (isActive.HasValue)
+                query = query.Where(e => e.IsActive == isActive.Value);
+
+            if (!string.IsNullOrWhiteSpace(firstName))
+                query = query.Where(e => e.Name.Contains(firstName));
+
+            if (!string.IsNullOrWhiteSpace(lastName))
+                query = query.Where(e => e.LastName.Contains(lastName));
+
+            if (!string.IsNullOrWhiteSpace(email))
+                query = query.Where(e => e.Email.Contains(email));
+
+            var skip = (currentPage - 1) * pageSize;
+
+            var totalCount = await query.CountAsync();
+
+            var totalPages = (int)Math.Ceiling((double)totalCount / pageSize);
+
+            var employees = await query
+                .OrderBy(e => e.Id)
+                .Skip(skip)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return new CommonDtos.PageResultEmployee
+            {
+                Items = employees,
+                CurrentPage = currentPage,
+                PageSize = pageSize,
+                Totalcount = totalCount,
+                Totalpage = totalPages
+            };
 
 
         }
@@ -156,7 +198,7 @@ namespace SmartShift.Services
 
         private async Task<bool> HasActiveShifts(int id)
         {
-            return await _db.Shifts.AnyAsync(s => s.EmployeeId == id && s.StartTime > DateTime.UtcNow);
+            return await _db.Shifts.AnyAsync(s => s.ShiftEntries.Any(se => se.EmployeeId == id) && s.StartTime > DateTime.UtcNow);
 
         }
     }

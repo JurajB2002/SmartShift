@@ -1,5 +1,5 @@
 ﻿using SmartShift.Models.Users;
-using SmartShift.Models.Users;
+
 
 namespace SmartShift.Models
 
@@ -24,8 +24,7 @@ namespace SmartShift.Models
 
         public Position? Position { get; set; }
 
-        public ICollection<Shift> Shifts { get; set; }
-            = new List<Shift>();
+        public ICollection<ShiftEntry> ShiftEntries { get; set; } = new List<ShiftEntry>();
 
         public ICollection<Availability> Availabilities { get; set; }
             = new List<Availability>();

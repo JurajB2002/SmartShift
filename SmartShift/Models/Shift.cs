@@ -5,8 +5,6 @@
 
             public int Id { get; set; }
 
-            public int EmployeeId { get; set; }
-
             public DateTime StartTime { get; set; }
 
             public DateTime EndTime { get; set; }
@@ -15,7 +13,11 @@
 
             public string? Status { get; set; }
 
-            public Employee? Employee { get; set; }
+            public ICollection<ShiftEntry> ShiftEntries { get; set; } = new List<ShiftEntry>();
+
+
+
+        
         
     }
 }

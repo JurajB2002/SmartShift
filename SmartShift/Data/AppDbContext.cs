@@ -17,10 +17,26 @@ namespace SmartShift.Data
         public DbSet<Position> Positions { get; set; }
         public DbSet<Availability> Availabilities { get; set; }
         public DbSet<User> Users { get; set; }
+        public DbSet<ShiftEntry> ShiftEntries { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+
+            modelBuilder.Entity<ShiftEntry>()
+                .HasOne(se => se.Shift)
+                .WithMany(s => s.ShiftEntries)
+                .HasForeignKey(se => se.ShiftId);
+
+            modelBuilder.Entity<ShiftEntry>()
+                .HasOne(se => se.Employee)
+                .WithMany(e => e.ShiftEntries)
+                .HasForeignKey(se => se.EmployeeId);
+
+            modelBuilder.Entity<ShiftEntry>()
+                .HasIndex(se => new { se.ShiftId, se.EmployeeId })
+                .IsUnique();
 
             modelBuilder.Entity<User>()
                 .HasIndex(u => u.Email)

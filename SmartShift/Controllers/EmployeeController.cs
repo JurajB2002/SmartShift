@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using SmartShift.Services.EmployeeDtos;
 using SmartShift.Services.EmployeeServiceInterface;
 using SmartShift.Services.HelperMethodsResult;
+using System.ComponentModel.DataAnnotations;
 
 namespace SmartShift.Controllers
 {
@@ -20,9 +21,11 @@ namespace SmartShift.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetEmployees()
+        public async Task<IActionResult> GetEmployees([FromQuery] int page = 1, [FromQuery] int pageSize = 10, 
+            [FromQuery] bool? isActive = true, [FromQuery] string? firstName = null, [FromQuery] string? lastName = null, [FromQuery] [EmailAddress] string email = null)
         {
-            var employees = await _employeeServices.GetAllEmployees();
+
+            var employees = await _employeeServices.GetAllEmployees(page, pageSize, isActive, firstName, lastName, email);
             return Ok(employees);
         }
 
