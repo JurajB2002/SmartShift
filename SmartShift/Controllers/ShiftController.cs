@@ -18,7 +18,8 @@ namespace SmartShift.Controllers
         }
         [Authorize]
         [HttpGet]
-        public async Task<IActionResult> GetAllShifts([FromQuery] int currentPage = 1, [FromQuery]int pageSize = 10)
+        public async Task<IActionResult> GetAllShifts([FromQuery] int currentPage = 1, [FromQuery]int pageSize = 10, [FromQuery] int employeeId = 0, [FromQuery] string? shiftType = null, [FromQuery] string? status = null, [FromQuery] DateTime? startDate = null, [FromQuery] DateTime? endDate = null)
+
         {
             var shifts = await shiftInterface.GetAllShifts(currentPage, pageSize);
             return Ok(shifts);

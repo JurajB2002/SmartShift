@@ -78,7 +78,7 @@ namespace SmartShift.Services
             };
         }
 
-        public async Task<PageResultShift> GetAllShifts(int currentPage, int pageSize)
+        public async Task<PageResultShift> GetAllShifts(int currentPage, int pageSize, int? employeeId, string? shiftType, string? status, DateTime? startDate, DateTime? endDate)
         {
             if (currentPage < 1)
                 currentPage = 1;

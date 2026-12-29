@@ -53,7 +53,7 @@ namespace SmartShift.Services
                 .Take(pageSize)
                 .ToListAsync();
 
-            return new CommonDtos.PageResultEmployee
+            return new PageResultEmployee
             {
                 Items = employees,
                 CurrentPage = currentPage,
